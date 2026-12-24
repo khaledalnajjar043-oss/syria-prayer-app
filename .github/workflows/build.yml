@@ -27,54 +27,34 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-ubuntu22-v4-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-ubuntu22-v5-${{ hashFiles('buildozer.spec') }}
 
       - name: Install Buildozer and Cython
         run: |
           python -m pip install --upgrade pip wheel setuptools
           pip install --user --upgrade buildozer cython==0.29.36
 
-      - name: Prepare Android SDK & Licenses
+      - name: Configure Buildozer SDK & NDK
         run: |
+          export PATH="$HOME/.local/bin:$PATH"
           SDK_DIR="/usr/local/lib/android/sdk"
           NDK_DIR="/usr/local/lib/android/sdk/ndk/27.3.13750724"
-          BO_SDK="$HOME/.buildozer/android/platform/android-sdk"
 
-          mkdir -p "$HOME/.buildozer/android/platform" "$SDK_DIR/licenses"
+          buildozer android SDK
+          mkdir -p "$SDK_DIR/licenses"
           printf "8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n" > "$SDK_DIR/licenses/android-sdk-license"
-          printf "84831b9409646a918e30573bab4c9c91346d8abd\n" > "$SDK_DIR/licenses/android-sdk-preview-license"
 
-          rm -rf "$BO_SDK"
-          ln -s "$SDK_DIR" "$BO_SDK"
+          if [ ! -e "$SDK_DIR/tools/bin/sdkmanager" ]; then
+            LATEST_SDKMANAGER=$(find "$SDK_DIR" -name sdkmanager -type f 2>/dev/null | head -n 1)
+            if [ -n "$LATEST_SDKMANAGER" ]; then
+              mkdir -p "$SDK_DIR/tools/bin"
+              ln -sf "$LATEST_SDKMANAGER" "$SDK_DIR/tools/bin/sdkmanager"
+            fi
+          fi
 
-          python3 - <<'EOF'
-          from pathlib import Path
-          p = Path("buildozer.spec")
-          text = p.read_text(encoding="utf-8")
-          lines = text.splitlines()
-          out = []
-          seen = {"sdk": False, "ndk": False, "lic": False}
-          for line in lines:
-              s = line.strip()
-              if s.startswith("android.sdk_path") or s.startswith("#android.sdk_path"):
-                  out.append("android.sdk_path = /usr/local/lib/android/sdk")
-                  seen["sdk"] = True
-              elif s.startswith("android.ndk_path") or s.startswith("#android.ndk_path"):
-                  out.append("android.ndk_path = /usr/local/lib/android/sdk/ndk/27.3.13750724")
-                  seen["ndk"] = True
-              elif s.startswith("android.accept_sdk_license") or s.startswith("#android.accept_sdk_license"):
-                  out.append("android.accept_sdk_license = True")
-                  seen["lic"] = True
-              else:
-                  out.append(line)
-          if not seen["sdk"]:
-              out.append("android.sdk_path = /usr/local/lib/android/sdk")
-          if not seen["ndk"]:
-              out.append("android.ndk_path = /usr/local/lib/android/sdk/ndk/27.3.13750724")
-          if not seen["lic"]:
-              out.append("android.accept_sdk_license = True")
-          p.write_text("\n".join(out) + "\n", encoding="utf-8")
-          EOF
+          buildozer set app android.sdk_path "$SDK_DIR" || true
+          sed -i '/^android\.sdk_path/d' buildozer.spec
+          printf "\n[app]\nandroid.sdk_path = %s\nandroid.ndk_path = %s\nandroid.accept_sdk_license = True\n" "$SDK_DIR" "$NDK_DIR" >> buildozer.spec
 
       - name: Build APK with Buildozer
         env:
