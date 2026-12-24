@@ -34,10 +34,19 @@ jobs:
           python -m pip install --upgrade pip wheel setuptools
           pip install --user --upgrade buildozer cython==0.29.36
 
+      - name: Prepare Android SDK licenses
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          mkdir -p "$HOME/.buildozer/android/platform/android-sdk"
+          yes "y" | "$HOME/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$HOME/.buildozer/android/platform/android-sdk" --licenses 2>/dev/null || true
+
       - name: Build APK with Buildozer
         run: |
           export PATH="$HOME/.local/bin:$PATH"
-          yes | buildozer android debug
+          export ANDROID_HOME="$HOME/.buildozer/android/platform/android-sdk"
+          export ANDROID_SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          set +o pipefail
+          (yes || true) | buildozer -v android debug
 
       - name: Upload APK
         if: always()
