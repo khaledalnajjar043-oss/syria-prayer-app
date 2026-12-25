@@ -5,41 +5,26 @@ on:
   push:
     branches: [ main ]
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-      - name: Cache Buildozer & Android
-        uses: actions/cache@v4
+      - name: Build with Buildozer
+        uses: ArtemSBulgakov/buildozer-action@v1
+        id: buildozer
         with:
-          path: |
-            ~/.buildozer
-            ~/.android
-          key: buildozer-ubuntu22-v8-${{ hashFiles('buildozer.spec') }}
-          restore-keys: |
-            buildozer-ubuntu22-v8-
+          command: buildozer android debug
+          buildozer_version: stable
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
         with:
-          python-version: '3.10'
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
-          pip install --upgrade pip setuptools wheel cython==0.29.36 buildozer
-
-      - name: Build APK
-        env:
-          PYTHONUNBUFFERED: "1"
-          GRADLE_OPTS: "-Dorg.gradle.daemon=false"
-          ANDROID_HOME: "/usr/local/lib/android/sdk"
-          ANDROID_SDK_ROOT: "/usr/local/lib/android/sdk"
-          PATH: "/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/build-tools/33.0.2:/usr/local/bin:/usr/bin:/bin"
-        run: |
-          ls -la /usr/local/lib/android/sdk /usr/local/lib/android/sdk/cmdline-tools || true
-          buildozer -v android debug
+          name: syria-prayer-apk
+          path: ${{ steps.buildozer.outputs.filename }}
