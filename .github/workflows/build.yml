@@ -18,9 +18,9 @@ jobs:
           path: |
             ~/.buildozer
             ~/.android
-          key: buildozer-ubuntu22-v7-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-ubuntu22-v8-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-ubuntu22-v7-
+            buildozer-ubuntu22-v8-
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -33,9 +33,13 @@ jobs:
           sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
           pip install --upgrade pip setuptools wheel cython==0.29.36 buildozer
 
-      - name: Build APK (unbuffered)
+      - name: Build APK
         env:
           PYTHONUNBUFFERED: "1"
           GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+          ANDROID_HOME: "/usr/local/lib/android/sdk"
+          ANDROID_SDK_ROOT: "/usr/local/lib/android/sdk"
+          PATH: "/usr/local/lib/android/sdk/cmdline-tools/latest/bin:/usr/local/lib/android/sdk/platform-tools:/usr/local/lib/android/sdk/build-tools/33.0.2:/usr/local/bin:/usr/bin:/bin"
         run: |
-          yes | stdbuf -oL -eL buildozer -v android debug
+          ls -la /usr/local/lib/android/sdk /usr/local/lib/android/sdk/cmdline-tools || true
+          buildozer -v android debug
